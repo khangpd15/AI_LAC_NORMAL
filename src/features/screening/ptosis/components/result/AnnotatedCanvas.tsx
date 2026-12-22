@@ -6,6 +6,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { isEligibleEye, hasValidOverlay } from '../../utils/screening-eligibility';
 import {
   ZoomIn,
   ZoomOut,
@@ -27,39 +28,65 @@ interface AnnotatedCanvasProps {
   imageFile: File | null;
   overlay: AnnotatedOverlayContainer;
   measurements: MeasurementsContainer;
+  rotationDegrees?: number;
 }
 
 export const AnnotatedCanvas: React.FC<AnnotatedCanvasProps> = ({
   imageFile,
   overlay,
   measurements,
+  rotationDegrees = 0,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [imageObj, setImageObj] = useState<HTMLImageElement | null>(null);
+  const [imageObj, setImageObj] = useState<HTMLImageElement | HTMLCanvasElement | null>(null);
   const [options, setOptions] = useState<OverlayDrawOptions>(DEFAULT_OVERLAY_OPTIONS);
   const [showControls, setShowControls] = useState<boolean>(false);
 
   // Tạo URL và nạp đối tượng Image từ file ảnh người dùng đã gửi
   useEffect(() => {
+    setImageObj(null);
+    const canvas = canvasRef.current;
+    canvas?.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
     if (!imageFile) return;
+    let active = true;
 
     const objectUrl = URL.createObjectURL(imageFile);
     const img = new Image();
     img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (!active) return;
+      const angle = [90, 180, 270].includes(rotationDegrees) ? rotationDegrees : 0;
+      if (!angle) {
+        setImageObj(img);
+        return;
+      }
+      // The browser handles EXIF; only repeat the server's additional probe rotation.
+      const oriented = document.createElement('canvas');
+      oriented.width = angle === 180 ? img.naturalWidth : img.naturalHeight;
+      oriented.height = angle === 180 ? img.naturalHeight : img.naturalWidth;
+      const ctx = oriented.getContext('2d');
+      if (!ctx) return;
+      ctx.translate(oriented.width / 2, oriented.height / 2);
+      ctx.rotate(angle * Math.PI / 180);
+      ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+      setImageObj(oriented);
+    };
     img.src = objectUrl;
 
-    img.onload = () => {
-      setImageObj(img);
-    };
-
     return () => {
+      active = false;
+      img.onload = null;
       URL.revokeObjectURL(objectUrl);
     };
-  }, [imageFile]);
+  }, [imageFile, rotationDegrees]);
 
   // Vẽ lại canvas mỗi khi hình ảnh hoặc tùy chọn lớp phủ thay đổi
   useEffect(() => {
-    if (!canvasRef.current || !imageObj) return;
+    if (!canvasRef.current) return;
+    if (!imageObj || !hasValidOverlay(overlay) || !isEligibleEye(measurements.right_eye_od) || !isEligibleEye(measurements.left_eye_os)) {
+      canvasRef.current.getContext('2d')?.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
+      return;
+    }
     drawAnnotatedCanvas(canvasRef.current, imageObj, overlay, measurements, options);
   }, [imageObj, overlay, measurements, options]);
 

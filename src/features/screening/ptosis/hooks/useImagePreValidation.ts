@@ -72,6 +72,47 @@ export function validateImageFile(file: File, imageType: ImageType = 'fullface')
   };
 }
 
+/**
+ * Lấy kích thước và tỉ lệ khung hình (width / height) của tệp ảnh trên trình duyệt.
+ */
+export function getImageDimensions(file: File): Promise<{ width: number; height: number; aspectRatio: number } | null> {
+  return new Promise((resolve) => {
+    if (typeof window === 'undefined' || typeof Image === 'undefined') {
+      resolve(null);
+      return;
+    }
+    if (!file.type.startsWith('image/')) {
+      resolve(null);
+      return;
+    }
+    try {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      const timer = setTimeout(() => {
+        try { URL.revokeObjectURL(url); } catch {}
+        resolve(null);
+      }, 1500);
+
+      img.onload = () => {
+        clearTimeout(timer);
+        try { URL.revokeObjectURL(url); } catch {}
+        const width = img.naturalWidth;
+        const height = img.naturalHeight;
+        const aspectRatio = height > 0 ? width / height : 1;
+        resolve({ width, height, aspectRatio });
+      };
+      img.onerror = () => {
+        clearTimeout(timer);
+        try { URL.revokeObjectURL(url); } catch {}
+        resolve(null);
+      };
+      img.src = url;
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
 export function useImagePreValidation(defaultImageType: ImageType = 'fullface') {
   const validateFile = useCallback((file: File, imageType?: ImageType): PreValidationResult => {
     return validateImageFile(file, imageType ?? defaultImageType);
@@ -79,6 +120,7 @@ export function useImagePreValidation(defaultImageType: ImageType = 'fullface') 
 
   return {
     validateFile,
+    getImageDimensions,
     MIN_FILE_SIZE_BYTES,
     MIN_FILE_SIZE_EYE_CROP_BYTES,
     MAX_FILE_SIZE_BYTES,

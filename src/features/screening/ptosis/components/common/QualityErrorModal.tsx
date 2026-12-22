@@ -36,6 +36,23 @@ export const QualityErrorModal: React.FC<QualityErrorModalProps> = ({
   // Gợi ý hướng dẫn tương ứng với từng mã lỗi
   const getGuidanceItems = (reason: string) => {
     switch (reason) {
+      case 'UNSUPPORTED_INPUT_FORMAT':
+      case 'INSUFFICIENT_ANATOMICAL_EVIDENCE':
+      case 'BILATERAL_EYES_NOT_DETECTED':
+      case 'EYELID_MARGIN_UNAVAILABLE':
+        return [
+          { icon: Eye, text: 'Chọn ảnh chụp người thật, nhìn thấy đầy đủ cả hai vùng mắt.' },
+          { icon: Camera, text: 'Không cắt qua mống mắt hoặc bờ mi; không dùng ảnh một mắt hay hình minh họa.' },
+        ];
+      case 'REFLEX_UNDETERMINED':
+      case 'INSUFFICIENT_MEASUREMENT_EVIDENCE':
+      case 'OCCLUSION_UNMEASURABLE':
+        return [
+          { icon: Eye, text: 'Ảnh hiện tại chưa đủ dữ liệu để đo MRD1; chưa có kết luận sàng lọc.' },
+          { icon: Camera, text: 'Chọn ảnh rõ cả hai mắt và phản xạ ánh sáng trên giác mạc, tránh mờ hoặc lóa.' },
+        ];
+      case 'INVALID_SCREENING_RESPONSE':
+        return [{ icon: RotateCcw, text: 'Thử phân tích lại. Nếu vẫn xảy ra, vui lòng thử lại sau.' }];
       case 'HEAD_ROLL_EXCEEDED':
       case 'HEAD_YAW_EXCEEDED':
       case 'HEAD_PITCH_EXCEEDED':
@@ -134,6 +151,19 @@ export const QualityErrorModal: React.FC<QualityErrorModalProps> = ({
 
   const getSpecificTitle = (reason: string) => {
     switch (reason) {
+      case 'UNSUPPORTED_INPUT_FORMAT':
+      case 'BILATERAL_EYES_NOT_DETECTED':
+        return 'Ảnh Không Phù Hợp Để Sàng Lọc';
+      case 'INSUFFICIENT_ANATOMICAL_EVIDENCE':
+      case 'EYELID_MARGIN_UNAVAILABLE':
+        return 'Chưa Xác Định Đủ Cấu Trúc Hai Mắt';
+      case 'REFLEX_UNDETERMINED':
+        return 'Chưa Xác Định Được Phản Quang Giác Mạc';
+      case 'INSUFFICIENT_MEASUREMENT_EVIDENCE':
+      case 'OCCLUSION_UNMEASURABLE':
+        return 'Ảnh Chưa Đủ Điều Kiện Đo MRD1';
+      case 'INVALID_SCREENING_RESPONSE':
+        return 'Chưa Thể Hiển Thị Kết Quả Hợp Lệ';
       case 'OCULAR_REGION_TOUCHES_IMAGE_EDGE':
         return 'Mắt Bị Sát Viền Ảnh - Vui Lòng Căn Giữa';
       case 'REFLEX_GLARE_ARTIFACT':
@@ -195,10 +225,10 @@ export const QualityErrorModal: React.FC<QualityErrorModalProps> = ({
             <div>
               <div className="flex items-center space-x-2">
                 <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#F2C66D]/20 text-[#00545D] dark:text-[#F2C66D] border border-[#F2C66D]/60">
-                  {rejection.rejection_reason}
+                  {rejection.rejection_reason === 'INVALID_SCREENING_RESPONSE' ? 'Chưa thể hiển thị kết quả' : 'Chưa có kết quả sàng lọc'}
                 </span>
                 <span className="text-[11px] text-[#267A78] dark:text-[#6FB4AF] font-medium">
-                  Cổng Chất lượng Hình ảnh
+                  Trạng thái phân tích
                 </span>
               </div>
               <h3 className="text-lg font-bold text-[#00545D] dark:text-[#F9F8F2] mt-1">

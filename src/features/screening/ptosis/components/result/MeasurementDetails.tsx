@@ -15,6 +15,7 @@ import {
   AlertCircle,
   Info,
 } from 'lucide-react';
+import { isEligibleEye, isFiniteNumber } from '../../utils/screening-eligibility';
 import type { MeasurementPayload, SingleEyeMeasurement } from '../../types/api-contracts';
 
 interface MeasurementDetailsProps {
@@ -71,79 +72,23 @@ export const MeasurementDetails: React.FC<MeasurementDetailsProps> = ({ payload 
     return 'Tâm đồng tử dự phòng';
   };
 
-  const getStatusBadge = (singleEye: SingleEyeMeasurement) => {
-    const { status, confidence_score: confidence, reflex_visibility, warning_flags, mrd1_mm } = singleEye;
-    const isOccluded =
-      reflex_visibility === 'OCCLUDED_BY_LID' ||
-      warning_flags?.includes('REFLEX_OCCLUDED_BY_UPPER_LID') ||
-      warning_flags?.includes('REFLEX_OCCLUDED_BY_LID') ||
-      warning_flags?.includes('ANATOMICAL_NEGATIVE_SUSPECTED');
-    const isQualityIssue =
-      reflex_visibility === 'NOT_VISIBLE_QUALITY' ||
-      warning_flags?.includes('REFLEX_NOT_VISIBLE_QUALITY') ||
-      warning_flags?.includes('IMAGE_UNDEREXPOSED_OR_DIFFUSE');
+  const canCompare = isEligibleEye(od) && isEligibleEye(os) && isFiniteNumber(bilateral_comparison.delta_mrd1_mm);
 
-    if (status === 'MEASUREMENT_UNAVAILABLE' || mrd1_mm === null) {
-      if (isOccluded) {
-        return (
-          <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-800 dark:text-rose-300 text-[11px] font-semibold">
-            <AlertCircle className="w-3 h-3" />
-            <span>Không thể đo (Che phủ bờ mi)</span>
-          </span>
-        );
-      }
-      if (isQualityIssue) {
-        return (
-          <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[11px] font-semibold">
-            <AlertCircle className="w-3 h-3" />
-            <span>Không thể đo (Thiếu sáng)</span>
-          </span>
-        );
-      }
-      return (
-        <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-800 dark:text-rose-300 text-[11px] font-semibold">
-          <AlertCircle className="w-3 h-3" />
-          <span>Không khả dụng</span>
-        </span>
-      );
-    }
-    if (status === 'VALID') {
-      return (
-        <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
-          <CheckCircle className="w-3 h-3" />
-          <span>Hợp lệ ({Math.round(confidence * 100)}%)</span>
-        </span>
-      );
-    }
-    return (
-      <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[11px] font-semibold">
-        <AlertCircle className="w-3 h-3" />
-        <span>Tin cậy thấp ({Math.round(confidence * 100)}%)</span>
-      </span>
-    );
-  };
+  const getStatusBadge = (eye: SingleEyeMeasurement) => (
+    isEligibleEye(eye)
+      ? <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 text-[11px] font-semibold"
+          title="Điểm kỹ thuật của thuật toán không phải xác suất chẩn đoán.">Đủ điều kiện đo</span>
+      : <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-800 text-[11px] font-semibold">Không đủ dữ liệu MRD1</span>
+  );
 
   const getAsymmetryBadge = (classification: string) => {
-    switch (classification) {
-      case 'PHYSIOLOGICAL_SYMMETRY':
-        return (
-          <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
-            Đối xứng sinh lý (≤ 1.5 mm)
-          </span>
-        );
-      case 'BORDERLINE_ASYMMETRY':
-        return (
-          <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[11px] font-semibold">
-            Bất đối xứng ranh giới (1.5 - 2.0 mm)
-          </span>
-        );
-      default:
-        return (
-          <span className="px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-800 dark:text-rose-300 text-[11px] font-semibold">
-            Bất đối xứng đáng chú ý (&gt; 2.0 mm)
-          </span>
-        );
-    }
+    if (!canCompare) return <span className="text-[#267A78]">Chưa xác định</span>;
+    const labels: Record<string, string> = {
+      PHYSIOLOGICAL_SYMMETRY: 'Chênh lệch nhỏ (< 1.5 mm)',
+      BORDERLINE_ASYMMETRY: 'Bất đối xứng ranh giới (1.5 đến < 2.0 mm)',
+      SIGNIFICANT_ASYMMETRY: 'Bất đối xứng đáng chú ý (≥ 2.0 mm)',
+    };
+    return <span className="text-[11px] font-semibold">{labels[classification] || 'Chưa xác định'}</span>;
   };
 
   return (
@@ -162,7 +107,7 @@ export const MeasurementDetails: React.FC<MeasurementDetailsProps> = ({ payload 
               Thông Số Đo Lường Bán Định Lượng & Dung Sai Kỹ Thuật Số
             </h4>
             <p className="text-xs text-[#267A78] dark:text-[#6FB4AF] mt-0.5">
-              Khoảng ước lượng danh định ±0.5 mm theo tiêu chuẩn nhân trắc học
+              Quy đổi theo HVID giả định; không phải hiệu chuẩn kích thước mắt cá nhân
             </p>
           </div>
         </div>
@@ -188,20 +133,20 @@ export const MeasurementDetails: React.FC<MeasurementDetailsProps> = ({ payload 
                 <div className="p-2.5 rounded-lg bg-white dark:bg-[#071619] border border-black/5 dark:border-white/5">
                   <div className="text-[#267A78] dark:text-[#6FB4AF] text-[11px]">Khoảng MRD1 ước lượng</div>
                   <div className="text-base font-bold text-[#00545D] dark:text-[#F9F8F2] mt-0.5">
-                    {od.mrd1_estimated_range || '--'}
+                    {isEligibleEye(od) ? od.mrd1_estimated_range || '--' : '--'}
                   </div>
                   <div className="text-[10px] text-[#267A78] dark:text-[#6FB4AF]">
-                    Chỉ số: {od.mrd1_mm !== null && od.mrd1_mm !== undefined ? `${od.mrd1_mm.toFixed(2)} mm` : '--'}
+                    Chỉ số: {isEligibleEye(od) ? `${od.mrd1_mm.toFixed(2)} mm` : '--'}
                   </div>
                 </div>
 
                 <div className="p-2.5 rounded-lg bg-white dark:bg-[#071619] border border-black/5 dark:border-white/5">
                   <div className="text-[#267A78] dark:text-[#6FB4AF] text-[11px]">Chiều cao khe mi (PFH)</div>
                   <div className="text-base font-bold text-[#00545D] dark:text-[#F9F8F2] mt-0.5">
-                    {od.pfh_mm ? `${od.pfh_mm.toFixed(1)} mm` : '--'}
+                    {isFiniteNumber(od.pfh_mm) ? `${od.pfh_mm.toFixed(1)} mm` : '--'}
                   </div>
                   <div className="text-[10px] text-[#267A78] dark:text-[#6FB4AF]">
-                    {od.pfh_px ? `${od.pfh_px.toFixed(1)} px` : '--'}
+                    {isFiniteNumber(od.pfh_px) ? `${od.pfh_px.toFixed(1)} px` : '--'}
                   </div>
                 </div>
               </div>
@@ -232,20 +177,20 @@ export const MeasurementDetails: React.FC<MeasurementDetailsProps> = ({ payload 
                 <div className="p-2.5 rounded-lg bg-white dark:bg-[#071619] border border-black/5 dark:border-white/5">
                   <div className="text-[#267A78] dark:text-[#6FB4AF] text-[11px]">Khoảng MRD1 ước lượng</div>
                   <div className="text-base font-bold text-[#00545D] dark:text-[#F9F8F2] mt-0.5">
-                    {os.mrd1_estimated_range || '--'}
+                    {isEligibleEye(os) ? os.mrd1_estimated_range || '--' : '--'}
                   </div>
                   <div className="text-[10px] text-[#267A78] dark:text-[#6FB4AF]">
-                    Chỉ số: {os.mrd1_mm !== null && os.mrd1_mm !== undefined ? `${os.mrd1_mm.toFixed(2)} mm` : '--'}
+                    Chỉ số: {isEligibleEye(os) ? `${os.mrd1_mm.toFixed(2)} mm` : '--'}
                   </div>
                 </div>
 
                 <div className="p-2.5 rounded-lg bg-white dark:bg-[#071619] border border-black/5 dark:border-white/5">
                   <div className="text-[#267A78] dark:text-[#6FB4AF] text-[11px]">Chiều cao khe mi (PFH)</div>
                   <div className="text-base font-bold text-[#00545D] dark:text-[#F9F8F2] mt-0.5">
-                    {os.pfh_mm ? `${os.pfh_mm.toFixed(1)} mm` : '--'}
+                    {isFiniteNumber(os.pfh_mm) ? `${os.pfh_mm.toFixed(1)} mm` : '--'}
                   </div>
                   <div className="text-[10px] text-[#267A78] dark:text-[#6FB4AF]">
-                    {os.pfh_px ? `${os.pfh_px.toFixed(1)} px` : '--'}
+                    {isFiniteNumber(os.pfh_px) ? `${os.pfh_px.toFixed(1)} px` : '--'}
                   </div>
                 </div>
               </div>
@@ -277,29 +222,32 @@ export const MeasurementDetails: React.FC<MeasurementDetailsProps> = ({ payload 
               <div className="p-3 rounded-lg bg-[#E1F4F0]/30 dark:bg-[#122D32]/30 border border-black/5 dark:border-white/5">
                 <div className="text-[11px] text-[#267A78] dark:text-[#6FB4AF]">Chênh lệch |ΔMRD1|</div>
                 <div className="text-lg font-bold text-[#00545D] dark:text-[#F9F8F2] mt-0.5">
-                  {bilateral_comparison.delta_mrd1_mm !== null && bilateral_comparison.delta_mrd1_mm !== undefined
+                  {canCompare
                     ? `${bilateral_comparison.delta_mrd1_mm.toFixed(2)} mm`
                     : '--'}
                 </div>
                 <div className="mt-1">{getAsymmetryBadge(bilateral_comparison.asymmetry_classification)}</div>
+                <p className="text-[10px] mt-1">Phân nhóm theo số đo chưa làm tròn.</p>
               </div>
 
               <div className="p-3 rounded-lg bg-[#E1F4F0]/30 dark:bg-[#122D32]/30 border border-black/5 dark:border-white/5">
                 <div className="text-[11px] text-[#267A78] dark:text-[#6FB4AF]">Chênh lệch cung mày (ΔBrow)</div>
                 <div className="text-lg font-bold text-[#00545D] dark:text-[#F9F8F2] mt-0.5">
-                  {bilateral_comparison.delta_brow_px
+                  {isFiniteNumber(bilateral_comparison.delta_brow_px)
                     ? `${bilateral_comparison.delta_brow_px.toFixed(1)} px`
-                    : '0.0 px'}
+                    : 'Chưa xác định'}
                 </div>
                 <div className="text-[10px] text-[#267A78] dark:text-[#6FB4AF] mt-1">
-                  {bilateral_comparison.delta_brow_px && bilateral_comparison.delta_brow_px > 8.0
+                  {!isFiniteNumber(bilateral_comparison.delta_brow_px)
+                    ? 'Không đủ thông tin cung mày'
+                    : bilateral_comparison.delta_brow_px > 8.0
                     ? 'Có dấu hiệu nhướng mày nâng mi'
                     : 'Đối xứng cung mày bình thường'}
                 </div>
               </div>
 
               <div className="p-3 rounded-lg bg-[#E1F4F0]/30 dark:bg-[#122D32]/30 border border-black/5 dark:border-white/5">
-                <div className="text-[11px] text-[#267A78] dark:text-[#6FB4AF]">Thước đo HVID nội sinh</div>
+                <div className="text-[11px] text-[#267A78] dark:text-[#6FB4AF]">Mốc HVID giả định</div>
                 <div className="text-lg font-bold text-[#00545D] dark:text-[#F9F8F2] mt-0.5">
                   {scale_reference.assumed_corneal_diameter_mm.toFixed(2)} mm
                 </div>

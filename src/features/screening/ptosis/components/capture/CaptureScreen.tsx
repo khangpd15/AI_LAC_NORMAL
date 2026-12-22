@@ -9,7 +9,7 @@ import React, { useState, useEffect } from 'react';
 import { Camera, ArrowRight, Check, AlertCircle, Video, User, ScanEye } from 'lucide-react';
 import { FileUploadZone } from './FileUploadZone';
 import { CameraView } from './PtosisCameraView';
-import { validateImageFile } from '../../hooks/useImagePreValidation';
+import { validateImageFile, getImageDimensions } from '../../hooks/useImagePreValidation';
 import type { ImageType } from '../../types/api-contracts';
 
 interface CaptureScreenProps {
@@ -158,6 +158,7 @@ export const CaptureScreen: React.FC<CaptureScreenProps> = ({
         <FileUploadZone
           selectedFile={selectedFile}
           imageType={imageType}
+          onImageTypeChange={onImageTypeChange}
           onFileSelect={onFileSelect}
           onClearFile={onClearFile}
           validationError={validationError}
@@ -167,8 +168,21 @@ export const CaptureScreen: React.FC<CaptureScreenProps> = ({
         {/* Modal Camera trực tiếp */}
         {isCameraOpen && (
           <CameraView
-            onCapture={(file) => {
-              const res = validateImageFile(file, imageType);
+            onCapture={async (file) => {
+              let effectiveType = imageType;
+              try {
+                const dims = await getImageDimensions(file);
+                if (dims && dims.aspectRatio >= 1.6 && imageType !== 'eye_crop') {
+                  effectiveType = 'eye_crop';
+                  onImageTypeChange?.('eye_crop');
+                } else if (dims && dims.aspectRatio <= 1.3 && imageType !== 'fullface') {
+                  effectiveType = 'fullface';
+                  onImageTypeChange?.('fullface');
+                }
+              } catch {
+                // Giữ nguyên loại ảnh hiện tại nếu không lấy được kích thước
+              }
+              const res = validateImageFile(file, effectiveType);
               if (!res.isValid) {
                 setValidationError(res.errorMessage);
               } else {

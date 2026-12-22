@@ -16,6 +16,7 @@ import type {
   MeasurementsContainer,
   SingleEyeMeasurement,
 } from '../types/api-contracts';
+import { hasValidOverlay, isEligibleEye } from './screening-eligibility';
 
 export interface OverlayDrawOptions {
   showIrisLimbus: boolean;
@@ -293,16 +294,20 @@ function drawSingleEyeOverlay(
  */
 export function drawAnnotatedCanvas(
   canvas: HTMLCanvasElement,
-  image: HTMLImageElement,
+  image: HTMLImageElement | HTMLCanvasElement,
   overlay: AnnotatedOverlayContainer,
   measurements: MeasurementsContainer,
   options: OverlayDrawOptions = DEFAULT_OVERLAY_OPTIONS
 ): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
+  if (!hasValidOverlay(overlay) || !isEligibleEye(measurements.right_eye_od) || !isEligibleEye(measurements.left_eye_os)) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    return;
+  }
 
-  const naturalW = image.naturalWidth || image.width;
-  const naturalH = image.naturalHeight || image.height;
+  const naturalW = (image as HTMLImageElement).naturalWidth || image.width;
+  const naturalH = (image as HTMLImageElement).naturalHeight || image.height;
 
   // Xác định khung nhìn (toàn cảnh hoặc phóng to vùng mắt)
   let sx = 0;

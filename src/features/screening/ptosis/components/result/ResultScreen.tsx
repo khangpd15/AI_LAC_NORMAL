@@ -16,6 +16,7 @@ import { TierCard } from './TierCard';
 import { AnnotatedCanvas } from './AnnotatedCanvas';
 import { MeasurementDetails } from './MeasurementDetails';
 import { SafetyDisclaimer } from '../common/SafetyDisclaimer';
+import { isEligiblePayload } from '../../utils/screening-eligibility';
 
 interface ResultScreenProps {
   payload: MeasurementPayload;
@@ -28,6 +29,15 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
   selectedFile,
   onReset,
 }) => {
+  if (!isEligiblePayload(payload)) {
+    return (
+      <div role="alert" className="w-full rounded-2xl border border-amber-300 bg-amber-50 p-6 text-[#00545D] space-y-3">
+        <h3 className="font-bold">Chưa đủ dữ liệu để hiển thị kết quả</h3>
+        <p>Không có hai phép đo MRD1 hợp lệ để đưa ra khuyến cáo. Vui lòng chọn ảnh khác hoặc thử lại.</p>
+        <button type="button" onClick={onReset} className="underline font-semibold">Chọn ảnh khác</button>
+      </div>
+    );
+  }
   const formattedTime = new Date(payload.timestamp).toLocaleString('vi-VN', {
     hour: '2-digit',
     minute: '2-digit',
@@ -71,6 +81,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
         imageFile={selectedFile}
         overlay={payload.annotated_overlay_coordinates}
         measurements={payload.measurements}
+        rotationDegrees={payload.image_quality_audit.audit_details?.probe_rotation_deg ?? 0}
       />
 
       {/* 3. Bảng đo lường bán định lượng và dung sai kỹ thuật số */}

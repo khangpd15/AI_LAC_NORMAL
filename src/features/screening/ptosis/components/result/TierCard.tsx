@@ -24,6 +24,12 @@ interface TierCardProps {
 export const TierCard: React.FC<TierCardProps> = ({ triage }) => {
   const { tier, description_vi, recommendation_vi, is_bilateral_severe_triggered, flags, trigger_reasons } = triage;
 
+  if (!['TIER_A', 'TIER_B', 'TIER_C'].includes(tier)
+    || flags?.is_pupil_fallback_used
+    || trigger_reasons?.some(reason => ['REFLEX_OCCLUDED_SEVERE', 'INDETERMINATE_IMAGE_QUALITY', 'REFLEX_NOT_VISIBLE_INDETERMINATE_QUALITY'].includes(reason))) {
+    return <div role="alert" className="rounded-2xl border border-amber-300 p-6 text-[#00545D]">Chưa đủ dữ liệu để đưa ra khuyến cáo sàng lọc. Vui lòng chọn ảnh khác.</div>;
+  }
+
   const isIndeterminate =
     trigger_reasons?.includes('REFLEX_NOT_VISIBLE_INDETERMINATE_QUALITY') ||
     trigger_reasons?.includes('INDETERMINATE_IMAGE_QUALITY');
@@ -32,7 +38,7 @@ export const TierCard: React.FC<TierCardProps> = ({ triage }) => {
   const config = {
     TIER_A: {
       badge: 'Mức A • Không phát hiện bất thường',
-      title: 'Hình thái Mi mắt Trong Giới hạn Bình thường',
+      title: 'Chỉ số Sàng lọc Trong Giới hạn Tham chiếu',
       bgCard: 'bg-emerald-500/10 dark:bg-emerald-950/30',
       borderCard: 'border-emerald-500/30 dark:border-emerald-500/40',
       badgeBg: 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border-emerald-500/40',
@@ -120,7 +126,7 @@ export const TierCard: React.FC<TierCardProps> = ({ triage }) => {
             {is_bilateral_severe_triggered && (
               <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-800 dark:text-rose-300 text-xs font-medium">
                 <AlertOctagon className="w-3.5 h-3.5" />
-                <span>Kích hoạt chốt chặn an toàn: Cả hai mắt có độ mở mi hẹp</span>
+                <span>MRD1 hai mắt kích hoạt tiêu chí khuyến cáo thăm khám</span>
               </span>
             )}
             {trigger_reasons?.includes('REFLEX_OCCLUDED_SEVERE') && (
