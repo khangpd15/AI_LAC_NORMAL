@@ -11,7 +11,8 @@ export type ScreeningTier = 'TIER_A' | 'TIER_B' | 'TIER_C';
 export type AsymmetryClassification =
   | 'PHYSIOLOGICAL_SYMMETRY'
   | 'BORDERLINE_ASYMMETRY'
-  | 'SIGNIFICANT_ASYMMETRY';
+  | 'SIGNIFICANT_ASYMMETRY'
+  | 'UNKNOWN';
 
 export type MeasurementStatus =
   | 'VALID'
@@ -68,8 +69,8 @@ export interface SingleEyeMeasurement {
   mrd1_px?: number | null;
   mrd1_mm?: number | null;
   mrd1_estimated_range?: string | null;
-  pfh_px?: number;
-  pfh_mm?: number;
+  pfh_px?: number | null;
+  pfh_mm?: number | null;
   reference_point_used: ReferencePointUsed;
   reference_coordinates?: PointCoordinates | null;
   eyelid_margin_point?: PointCoordinates | null;
@@ -92,9 +93,9 @@ export interface BilateralComparison {
   delta_mrd1_mm?: number | null;
   signed_delta_mrd1_mm?: number | null;
   asymmetry_classification: AsymmetryClassification;
-  delta_pfh_mm?: number;
-  delta_brow_px?: number;
-  eyebrow_height_discrepancy_px?: number;
+  delta_pfh_mm?: number | null;
+  delta_brow_px?: number | null;
+  eyebrow_height_discrepancy_px?: number | null;
 }
 
 export interface EyeAnnotationPoints {
@@ -102,7 +103,7 @@ export interface EyeAnnotationPoints {
   pupil_center?: [number, number] | null;
   iris_limbus_contour: [number, number][];
   upper_eyelid_contour: [number, number][];
-  lower_eyelid_contour?: [number, number][];
+  lower_eyelid_contour?: [number, number][] | null;
 }
 
 export interface AnnotatedOverlayContainer {
@@ -134,7 +135,7 @@ export interface MeasurementPayload {
   measurements: MeasurementsContainer;
   bilateral_comparison: BilateralComparison;
   annotated_overlay_coordinates: AnnotatedOverlayContainer;
-  triage_result?: TriageResult;
+  triage_result?: TriageResult | null;
 }
 
 export interface QualityRejection {

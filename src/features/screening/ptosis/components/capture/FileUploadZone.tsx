@@ -7,12 +7,13 @@
 import React, { useState, useRef } from 'react';
 import type { DragEvent, ChangeEvent } from 'react';
 import { UploadCloud, Image as ImageIcon, AlertTriangle, CheckCircle2, X } from 'lucide-react';
-import { useImagePreValidation } from '../../hooks/useImagePreValidation';
+import { useImagePreValidation, getImageDimensions } from '../../hooks/useImagePreValidation';
 import type { ImageType } from '../../types/api-contracts';
 
 interface FileUploadZoneProps {
   selectedFile: File | null;
   imageType?: ImageType;
+  onImageTypeChange?: (type: ImageType) => void;
   onFileSelect: (file: File) => void;
   onClearFile: () => void;
   validationError: string | null;
@@ -22,6 +23,7 @@ interface FileUploadZoneProps {
 export const FileUploadZone: React.FC<FileUploadZoneProps> = ({
   selectedFile,
   imageType = 'fullface',
+  onImageTypeChange,
   onFileSelect,
   onClearFile,
   validationError,
@@ -31,8 +33,22 @@ export const FileUploadZone: React.FC<FileUploadZoneProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { validateFile } = useImagePreValidation(imageType);
 
-  const handleFileProcess = (file: File) => {
-    const result = validateFile(file, imageType);
+  const handleFileProcess = async (file: File) => {
+    let effectiveType = imageType;
+    try {
+      const dims = await getImageDimensions(file);
+      if (dims && dims.aspectRatio >= 1.6 && imageType !== 'eye_crop') {
+        effectiveType = 'eye_crop';
+        onImageTypeChange?.('eye_crop');
+      } else if (dims && dims.aspectRatio <= 1.3 && imageType !== 'fullface') {
+        effectiveType = 'fullface';
+        onImageTypeChange?.('fullface');
+      }
+    } catch {
+      // Giữ nguyên loại ảnh hiện tại nếu không xác định được kích thước
+    }
+
+    const result = validateFile(file, effectiveType);
     if (!result.isValid) {
       setValidationError(result.errorMessage);
       return;

@@ -374,7 +374,6 @@ export default function AppNavbar({
                                     <span className="dropdown-item-label">{subItem.label}</span>
                                     <span className="dropdown-item-desc">{subItem.desc}</span>
                                   </div>
-                                  {isSubActive && <span className="dropdown-item-dot" />}
                                 </Link>
                               );
                             })}
@@ -576,9 +575,9 @@ export default function AppNavbar({
           </ul>
 
           <div className="drawer-card-box">
-            <div className="drawer-card-badge">✨ TRỢ LÝ GIỌNG NÓI</div>
-            <h4>Bé Iris đồng hành</h4>
-            <p>Bật loa trên mọi trang để nghe Iris hướng dẫn từng bước kiểm tra và chăm sóc mắt thật nhẹ nhàng.</p>
+            <div className="drawer-card-badge">TRỢ LÝ GIỌNG NÓI</div>
+            <h4>Bé Lumi đồng hành</h4>
+            <p>Bật loa trên mọi trang để nghe Lumi hướng dẫn từng bước kiểm tra và chăm sóc mắt thật nhẹ nhàng.</p>
           </div>
         </div>
 

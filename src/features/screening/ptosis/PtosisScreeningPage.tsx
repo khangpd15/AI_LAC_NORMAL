@@ -5,7 +5,7 @@
  * Tuân thủ G1: Client tiền kiểm tra; G2: Zero-retention RAM; G4: Không dùng từ cấm.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ShieldCheck, AlertCircle, RefreshCw, Eye } from 'lucide-react';
 
 import type { ScreeningStep, ScreeningError } from './types/screening-state';
@@ -24,7 +24,16 @@ export default function PtosisScreeningPage() {
   const [payload, setPayload] = useState<MeasurementPayload | null>(null);
   const [error, setError] = useState<ScreeningError | null>(null);
 
-  const { isLoading, analyzeImage } = useScreeningApi();
+  const { isLoading, analyzeImage, cancelAnalysis } = useScreeningApi();
+  const requestVersion = useRef(0);
+  useEffect(() => () => { requestVersion.current += 1; }, []);
+
+  const clearPreviousAnalysis = () => {
+    requestVersion.current += 1;
+    cancelAnalysis();
+    setPayload(null);
+    setError(null);
+  };
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -36,26 +45,39 @@ export default function PtosisScreeningPage() {
   };
 
   const handleFileSelect = (file: File) => {
+    clearPreviousAnalysis();
     setSelectedFile(file);
-    setError(null);
+    setCurrentStep('READY_TO_CAPTURE');
   };
 
   const handleClearFile = () => {
+    clearPreviousAnalysis();
     setSelectedFile(null);
-    setError(null);
+    setCurrentStep('READY_TO_CAPTURE');
+  };
+
+  const handleImageTypeChange = (type: ImageType) => {
+    if (type === imageType) return;
+    clearPreviousAnalysis();
+    setImageType(type);
+    setCurrentStep('READY_TO_CAPTURE');
   };
 
   const handleSubmitScreening = async () => {
     if (!selectedFile || !hasConsented) return;
+    const version = ++requestVersion.current;
 
     setCurrentStep('ANALYZING');
+    setPayload(null);
     setError(null);
 
     try {
       const result = await analyzeImage(selectedFile, imageType);
+      if (version !== requestVersion.current) return;
       setPayload(result);
       setCurrentStep('RESULT');
     } catch (err: unknown) {
+      if (version !== requestVersion.current || (err instanceof Error && err.name === 'AbortError')) return;
       const rejection = (err as { rejection?: QualityRejection })?.rejection;
       if (rejection) {
         setError({
@@ -74,7 +96,7 @@ export default function PtosisScreeningPage() {
           type: 'SERVER',
           title: isNetworkError ? 'Không thể kết nối máy chủ phân tích' : 'Không thể hoàn tất sàng lọc',
           message: isNetworkError
-            ? 'Không thể kết nối đến máy chủ phân tích hình thái. Vui lòng đảm bảo dịch vụ Backend đang chạy trên cổng 8000 (uvicorn app.main:app).'
+            ? 'Không thể kết nối đến máy chủ phân tích. Vui lòng thử lại sau.'
             : (rawMessage || 'Có lỗi không xác định xảy ra trong quá trình gửi ảnh.'),
         });
       }
@@ -83,6 +105,7 @@ export default function PtosisScreeningPage() {
   };
 
   const handleReset = () => {
+    clearPreviousAnalysis();
     setSelectedFile(null);
     setPayload(null);
     setError(null);
@@ -140,7 +163,7 @@ export default function PtosisScreeningPage() {
           <CaptureScreen
             selectedFile={selectedFile}
             imageType={imageType}
-            onImageTypeChange={setImageType}
+            onImageTypeChange={handleImageTypeChange}
             onFileSelect={handleFileSelect}
             onClearFile={handleClearFile}
             onSubmit={handleSubmitScreening}
